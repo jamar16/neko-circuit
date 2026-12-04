@@ -21,7 +21,9 @@ Usage:
   meta_setup.py --page-name "Neko Circuit"                   # dry run, prints a summary
   meta_setup.py --page-name "Neko Circuit" --store-secrets --repo jamar16/neko-circuit
 
-Env: META_API_VERSION (default v24.0). Run again any time the token is invalidated
+Facebook only (Instagram not set up yet): add --facebook-only to either command above.
+
+Env: META_API_VERSION (default v27.0). Run again any time the token is invalidated
 (a password change, removed Page role, or app deauthorization kills Page tokens).
 """
 import argparse
@@ -33,7 +35,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = os.environ.get("META_API_VERSION", "v24.0")
+VERSION = os.environ.get("META_API_VERSION", "v27.0")
 GRAPH = f"https://graph.facebook.com/{VERSION}"
 
 
@@ -69,6 +71,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--page-name", help="part of the Facebook Page name (needed if you manage several Pages)")
     ap.add_argument("--store-secrets", action="store_true")
+    ap.add_argument("--facebook-only", action="store_true",
+                    help="skip Instagram (no instagram_* scopes or linked account needed); stores only META_PAGE_TOKEN and META_PAGE_ID")
     ap.add_argument("--repo", default="jamar16/neko-circuit")
     a = ap.parse_args()
 
@@ -86,26 +90,34 @@ def main():
         sys.exit(f"Expected exactly one matching Page, got {len(pages)} ({names}). Use --page-name.")
     page = pages[0]
 
-    ig = get(page["id"], access_token=page["access_token"], fields="instagram_business_account").get("instagram_business_account")
+    ig = None
+    if not a.facebook_only:
+        ig = get(page["id"], access_token=page["access_token"], fields="instagram_business_account").get("instagram_business_account")
     dbg = get("debug_token", input_token=page["access_token"], access_token=f"{app_id}|{secret}")["data"]
 
     exp = dbg.get("expires_at", 0)
     print(f"Page:            {page['name']} (id {page['id']})")
-    print(f"Instagram user:  {ig['id'] if ig else 'NOT LINKED - link the IG account to this Page first'}")
+    if a.facebook_only:
+        print("Instagram user:  skipped (--facebook-only)")
+    else:
+        print(f"Instagram user:  {ig['id'] if ig else 'NOT LINKED - link the IG account to this Page first'}")
     print(f"Token valid:     {dbg.get('is_valid')}")
     print(f"Token expires:   {'never (while the user stays admin and keeps the app)' if exp == 0 else exp}")
     print(f"Scopes granted:  {', '.join(dbg.get('scopes', []))}")
-    want = {"pages_manage_posts", "pages_read_engagement", "instagram_basic", "instagram_content_publish", "pages_show_list"}
+    want = {"pages_manage_posts", "pages_read_engagement", "pages_show_list"}
+    if not a.facebook_only:
+        want |= {"instagram_basic", "instagram_content_publish"}
     missing = sorted(want - set(dbg.get("scopes", [])))
     if missing:
         print(f"MISSING scopes:  {', '.join(missing)} (regenerate the token with these ticked)")
-    if not ig or missing or not dbg.get("is_valid"):
+    if (not ig and not a.facebook_only) or missing or not dbg.get("is_valid"):
         sys.exit(1)
     if a.store_secrets:
         print(f"Storing secrets in {a.repo}:")
         set_secret(a.repo, "META_PAGE_TOKEN", page["access_token"])
         set_secret(a.repo, "META_PAGE_ID", page["id"])
-        set_secret(a.repo, "META_IG_USER_ID", ig["id"])
+        if ig:
+            set_secret(a.repo, "META_IG_USER_ID", ig["id"])
     else:
         print("Dry run: add --store-secrets to save these to GitHub Secrets.")
 

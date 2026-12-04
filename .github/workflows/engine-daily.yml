@@ -23,10 +23,10 @@ jobs:
         if: always()
         run: |
           date +%G-W%V > engine/data/.heartbeat
-          if ! git diff --quiet -- engine/data/.heartbeat; then
+          git add engine/data/.heartbeat
+          if ! git diff --cached --quiet -- engine/data/.heartbeat; then
             git config user.name "neko-engine"
             git config user.email "engine@users.noreply.github.com"
-            git add engine/data/.heartbeat
             git commit -m "engine heartbeat $(cat engine/data/.heartbeat)"
             git push
           fi
