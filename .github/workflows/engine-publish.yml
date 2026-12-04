@@ -1,0 +1,48 @@
+# Publishes ONE library program to the Facebook Page. Manual trigger only for now:
+# open Actions > Engine publish > Run workflow, paste the Eventbrite link from the
+# library listing. Leave "live" unchecked for a dry run (builds the card, prints the caption).
+name: Engine publish
+on:
+  workflow_dispatch:
+    inputs:
+      event_url:
+        description: Eventbrite link of the library program
+        required: true
+      live:
+        description: Publish for real (unchecked = dry run)
+        type: boolean
+        default: false
+concurrency:
+  group: engine-publish
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install Pillow==12.2.0
+      - name: Publish
+        env:
+          META_PAGE_TOKEN: ${{ secrets.META_PAGE_TOKEN }}
+          META_PAGE_ID: ${{ secrets.META_PAGE_ID }}
+          EVENT_URL: ${{ inputs.event_url }}
+          LIVE: ${{ inputs.live }}
+        run: |
+          flag=""
+          if [ "$LIVE" = "true" ]; then flag="--live"; fi
+          python3 engine/tools/publish_fb.py "$EVENT_URL" $flag
+      - name: Record the post so it never repeats
+        if: ${{ inputs.live }}
+        run: |
+          git add engine/data/published.csv
+          if ! git diff --cached --quiet; then
+            git config user.name "neko-engine"
+            git config user.email "engine@users.noreply.github.com"
+            git commit -m "published: $(tail -1 engine/data/published.csv | cut -d, -f1-3)"
+            git push
+          fi

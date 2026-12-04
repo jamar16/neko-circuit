@@ -11,6 +11,9 @@ as the website code (the repo root is the site backup; nothing here affects the 
 | `cards/make_cards.py` | Generates the 4 files per event (square, story, reel, TikTok) from a CSV. Fonts and base template included. Music is not (licensed per track, kept out of git). |
 | `tools/add_metricool_rows.py` | Turns a small JSON plan into Metricool CSV rows and refuses unhosted images, past dates, empty captions and em dashes. Afterward it marks the event (matched by `card_slug`) `scheduled` in the store; `--no-mark` skips that, `--events PATH` picks another store. |
 | `tools/check_links.py` | Read-only link check: every upcoming event's `organizer_url` and the media URLs in the Metricool CSV must return 200. Exits 1 on a broken link or a verified event with no organizer URL. Flags: `--events`, `--metricool`, `--days`, `--all`. Stdlib only. |
+| `tools/collect_dpl.py` | Reads Detroit Public Library events straight from their site (plain HTTP, no browser, no AI) and lists the gaming/anime/maker programs. Exit 2 = source broken, 3 = unreachable. |
+| `tools/publish_fb.py` | Posts one library program to the Facebook Page: re-reads the library first, builds the card, uploads it, records the URL in `data/published.csv` so it never posts twice. Dry run unless `--live`. Run from the `Engine publish` workflow. |
+| `tools/meta_setup.py` | One-time: turns a Meta user token into a Page token and stores it in GitHub Secrets (`--facebook-only` until Instagram is set up). |
 | `tools/validate_metricool_csv.py` | Guard run before every Metricool import. |
 | `docs/` | `RUNBOOK_AND_CITY_PLAYBOOK.md` (weekly loop, link rules, source registry, city-pack plan) and `ENGINE_HANDOFF.md` (session handoff, 2026-10-25). |
 | `plans/` | Per-event post plans (dates, times, captions). |
