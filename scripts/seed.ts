@@ -1,5 +1,4 @@
 import { PrismaClient } from '@prisma/client';
-import bcrypt from 'bcryptjs';
 
 const prisma = new PrismaClient();
 
@@ -17,14 +16,6 @@ const IMAGES = {
 };
 
 async function main() {
-  // Seed admin user
-  const hashedPw = await bcrypt.hash('johndoe123', 12);
-  await prisma.user.upsert({
-    where: { email: 'john@doe.com' },
-    update: {},
-    create: { email: 'john@doe.com', name: 'Admin', password: hashedPw, role: 'admin' },
-  });
-
   // Products
   const products = [
     {
