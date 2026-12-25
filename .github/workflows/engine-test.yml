@@ -1,0 +1,41 @@
+# Checks the stored Facebook keys without showing anything to the public: uploads one
+# event card to the Page as unpublished, then deletes it. Manual trigger only.
+name: Engine test post
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install Pillow==12.2.0
+      - name: Upload hidden, then delete
+        env:
+          META_PAGE_TOKEN: ${{ secrets.META_PAGE_TOKEN }}
+          META_PAGE_ID: ${{ secrets.META_PAGE_ID }}
+          PYTHONPATH: engine/tools
+        run: |
+          python3 - <<'EOF'
+          import os, urllib.parse, urllib.request
+          from datetime import date
+          from pathlib import Path
+          import post_due, publish_fb
+
+          today = date.today()
+          rows = [r for r in post_due.events.load()
+                  if r["status"] in post_due.PUBLISHABLE and r["venue"] and r["organizer_url"]
+                  and r["start"] >= today.isoformat()]
+          row = min(rows, key=lambda r: r["start"])
+          png = post_due.card(row, today, Path(os.environ["RUNNER_TEMP"]))
+          photo_id, _ = publish_fb.post_photo(png, post_due.caption(row, today), published=False)
+          print(f"Uploaded hidden photo {photo_id} for {row['id']}")
+          query = urllib.parse.urlencode({"access_token": os.environ["META_PAGE_TOKEN"].strip()})
+          res = publish_fb.meta(urllib.request.Request(
+              f"{publish_fb.GRAPH}/{photo_id}?{query}", method="DELETE"))
+          print(f"Deleted: {res.get('success')}")
+          EOF
