@@ -1,0 +1,48 @@
+# Posts due event cards to the Facebook Page from engine/data/events.csv.
+# Nothing is sent unless the repository variable POSTING is "on"; otherwise it only previews.
+name: Engine post
+on:
+  schedule:
+    - cron: '17 14 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: engine-publish
+  cancel-in-progress: false
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install Pillow==12.2.0
+      - name: Preview
+        run: python3 engine/tools/post_due.py preview
+      - name: Claim
+        if: vars.POSTING == 'on'
+        run: |
+          git config user.name "neko-engine"
+          git config user.email "engine@users.noreply.github.com"
+          python3 engine/tools/post_due.py claim
+          if [ -n "$(git status --porcelain engine/data/posts.csv)" ]; then
+            git add engine/data/posts.csv
+            git commit -m "post: claim"
+            git push
+          fi
+      - name: Send
+        if: vars.POSTING == 'on'
+        env:
+          META_PAGE_TOKEN: ${{ secrets.META_PAGE_TOKEN }}
+          META_PAGE_ID: ${{ secrets.META_PAGE_ID }}
+        run: python3 engine/tools/post_due.py send
+      - name: Record results
+        if: always() && vars.POSTING == 'on'
+        run: |
+          if [ -n "$(git status --porcelain engine/data)" ]; then
+            git add engine/data/posts.csv engine/data/events.csv
+            git commit -m "post: results"
+            git push
+          fi
