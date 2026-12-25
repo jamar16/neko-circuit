@@ -18,7 +18,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Posting gaps (fails if any)
-        run: python3 engine/scripts/events.py due --strict
+        run: python3 engine/scripts/events.py due --strict --days 13
       - name: Heartbeat
         if: always()
         run: |
