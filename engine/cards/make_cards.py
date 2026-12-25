@@ -186,7 +186,7 @@ def draw_watermark(img, text="DETROIT"):
 # (cap height 22 ~ DM Sans 31 with ~6px tracking). The purple diagonal
 # (y ~ 166.35 - 0.1492x) passes the baseline at x~451, so replacement text
 # must end by KICKER_MAX_RIGHT or it collides with the line.
-KICKER_CLEAN_BOX = (28, 70, 456, 104)
+KICKER_CLEAN_BOX = (28, 70, 449, 100)
 KICKER_LEFT_X, KICKER_BASELINE_Y = 36, 100
 KICKER_MAX_RIGHT = 445
 KICKER_COLOR = CYAN
@@ -230,6 +230,17 @@ def replace_kicker(img, text):
         draw.text((x, KICKER_BASELINE_Y), ch, font=f, fill=KICKER_COLOR, anchor="ls")
         x += draw.textlength(ch, font=f) + track
 
+BAR_TEXT = "NEKO CIRCUIT  •  Free calendar sync: dateanime.com/sync"
+
+def replace_bar(img, text=BAR_TEXT):
+    """Swap the baked-in bottom line (it ran edge to edge) for `text`, centered with margins."""
+    img.paste(img.crop((0, 760, CANVAS, 820)), (0, 985))
+    draw = ImageDraw.Draw(img)
+    size = 28
+    while size > 18 and text_w(draw, text, font(FONT_BODY, size)) > CANVAS - 120:
+        size -= 1
+    draw.text((CANVAS / 2, 1012), text, font=font(FONT_BODY, size), fill=GREY, anchor="mm")
+
 def render_card(row):
     """Return a 1080x1080 RGB image for one event row."""
     img = Image.open(BASE_PNG).convert("RGB")
@@ -240,7 +251,8 @@ def render_card(row):
     # watermark (y150..780) with clean tiled texture, then redraw a single
     # subtle DETROIT watermark. Header, teal bar, and footer bar stay.
     clear_watermark_band(img)
-    draw_watermark(img)
+    draw_watermark(img, row.get("watermark", "").strip() or "DETROIT")
+    replace_bar(img)
     draw = ImageDraw.Draw(img)
 
     # --- pill ---
@@ -537,7 +549,7 @@ def main():
                 l2 = row.get("line2", "").strip()
                 bits = " · ".join(b for b in (l1, l2) if b)
                 fh.write(f"• {t}" + (f" — {bits}" if bits else "") + "\n")
-            fh.write("\nComment SYNC for the full Midwest con calendar 📅\n")
+            fh.write("\nFree Midwest con calendar sync: dateanime.com/sync 📅\n")
             fh.write("#MichiganAnime #313Circuit #DetroitNerdScene\n")
         print(f"\n  caption.txt")
 

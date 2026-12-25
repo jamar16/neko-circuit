@@ -94,7 +94,9 @@ def caption(r, today):
 
 def card(r, today, out):
     import make_cards  # needs Pillow
+    local = r["city"].strip(", ").endswith("MI")  # Detroit branding only on Michigan events
     img = make_cards.render_card({
+        "kicker": "" if local else "MIDWEST NERD SCENE", "watermark": "DETROIT" if local else "MIDWEST",
         "pill": lead_in(r, today).upper(), "title": r["name"], "subtitle": r["city"].strip(", "),
         "line1": date_text(r), "line2": r["venue"].split(",")[0], "highlight": "",
         "footer": "details: dateanime.com",
