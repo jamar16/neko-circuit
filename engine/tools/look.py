@@ -3,12 +3,13 @@
 look.py - open a page in a browser to read it or take its picture.
   look.py render URL                    print the page's HTML after its scripts ran
   look.py shoot URL OUT.jpg [TEXT ...]  save a picture with the first matching TEXT (or re:PATTERN)
-                                        outlined, and print the page's words
+                                        outlined, and print the page's words and links
 Exit 3: the page may not be read or refused us. Exit 4: playwright is not installed.
 
 Other tools call render() and shoot(), which run this file as a separate process with a
 clean environment, so no token is ever near an outside page.
 """
+import json
 import os
 import re
 import shutil
@@ -42,7 +43,8 @@ def render(url):
 
 
 def shoot(url, out, find=()):
-    return _run("shoot", url, str(out), *filter(None, find)).strip()
+    """{"text": the page's words, "links": [[words, address], ...]}"""
+    return json.loads(_run("shoot", url, str(out), *filter(None, find)))
 
 
 @contextmanager
@@ -87,7 +89,7 @@ def main():
             page.wait_for_timeout(300)
             Path(sys.argv[3]).parent.mkdir(parents=True, exist_ok=True)
             page.screenshot(path=sys.argv[3], type="jpeg", quality=75)
-            print(page.inner_text("body"))
+            print(json.dumps({"text": page.inner_text("body"), "links": page.eval_on_selector_all("a[href]", "as => as.map(a => [a.textContent.trim().slice(0, 60), a.href])")}))
     except (Refused, local.NotAllowed) as e:
         print(e, file=sys.stderr)
         sys.exit(3)

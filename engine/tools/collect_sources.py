@@ -42,6 +42,7 @@ import collect_dpl  # noqa: E402
 import events as store  # noqa: E402
 import local  # noqa: E402
 import look  # noqa: E402
+import read_image  # noqa: E402
 
 UA = {"User-Agent": local.UA}
 REFUSED = {401, 403, 406, 429}
@@ -50,6 +51,10 @@ MON = r"(jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)[a-z]*\.?"
 DAY = r"(\d{1,2})(?:st|nd|rd|th)?"
 # "Oct 28-31, 2027", "October 30 to November 1, 2027", "June 4th, 2027"
 DATE = re.compile(rf"\b{MON}\s+{DAY}(?:\s*(?:-|–|—|to|through|&|and)\s*(?:{MON}\s+)?{DAY})?,?\s+(20\d\d)\b", re.I)
+
+
+STATES = {"illinois": "IL", "indiana": "IN", "iowa": "IA", "kansas": "KS", "kentucky": "KY", "michigan": "MI", "minnesota": "MN",
+          "missouri": "MO", "nebraska": "NE", "ohio": "OH", "wisconsin": "WI"}
 
 
 class SourceError(Exception):
@@ -167,7 +172,7 @@ def read_page(src, days):
         url = e.get("url") if isinstance(e.get("url"), str) else ""
         out.append({"name": text(e.get("name")) or src["name"], "start": str(e["startDate"])[:10],
                     "end": str(e.get("endDate") or "")[:10], "venue": text(loc.get("name")),
-                    "city": ", ".join(x for x in (text(adr.get("addressLocality")), text(adr.get("addressRegion"))) if x),
+                    "city": ", ".join(x for x in (text(adr.get("addressLocality")), STATES.get(text(adr.get("addressRegion")).lower(), text(adr.get("addressRegion")))) if x),
                     "url": url if url.startswith("http") else src["url"], "recurring": "",
                     "cancelled": "ancel" in str(e.get("eventStatus"))})
     if any(day(f["start"]) and day(f["start"]) >= date.today() for f in out):
@@ -208,7 +213,8 @@ def add_dated(rows, src, finds, days, rep):
             continue
         if rx and not rx.search(f["name"]):
             continue
-        match = next((r for r in rows if same_event(r, f)), None)
+        match = next((r for r in rows if same_event(r, f) or r["start"] == f["start"] and host(r["organizer_url"]) == host(f["url"]) == host(src["url"])
+                      and src["kind"] == "page" and len(finds) == 1), None)
         if f.get("cancelled"):
             if match:
                 rep["alerts"].append(f"{match['name']}: the page now says CANCELLED. {f['url']}")
@@ -234,8 +240,23 @@ def add_dated(rows, src, finds, days, rep):
         rep["leads"].append(f"{f['start']}  {f['name']}  ({f['venue'] or 'no venue listed'})  {f['url']}")
 
 
+def spans(quote):
+    return [m[0] for m in DATE.finditer(quote) if m[4]]
+
+
+def covered(name, url, rows):
+    """Is a coming event by this organizer already on the list?"""
+    t, n = date.today().isoformat(), norm(name)
+    return any(r["start"] >= t and r["status"] in store.ACTIVE and not r["id"].endswith("-next")
+               and (host(r["organizer_url"]) == host(url) or n and (n in norm(r["name"]) or norm(r["name"]) in n)) for r in rows if r["start"])
+
+
 def add_watch(rows, src, dates, seen, rep):
-    """A page now shows a future date. Quote it; never fill in the start date."""
+    """A page now shows a future date. Quote it; never fill in the start date. When this
+    organizer's next event is already listed, a single day is nearly always a deadline, so
+    only a span of days ("May 7-9") counts."""
+    if covered(src["name"], src["url"], rows):
+        dates = {d: q for d, q in dates.items() if spans(q)}
     known = {r["start"] for r in rows if r["start"] and host(r["organizer_url"]) == host(src["url"])}
     fresh = {d: q for d, q in dates.items() if d not in known and d not in seen}
     if not fresh:
@@ -305,6 +326,27 @@ def report(rep, state):
 RECHECK_WITHIN, RECHECK_AFTER = 45, 21  # days before the event; days since it was last checked
 
 
+def corrections():
+    """{event id: {field: (was, now, source)}} for facts looked up on organizers' pages."""
+    out, f = {}, store.DATA.parent / "corrections.csv"
+    if f.exists():
+        with f.open(newline="", encoding="utf-8") as h:
+            for x in csv.DictReader(h):
+                out.setdefault(x["id"], {})[x["field"]] = (x["was"], x["now"], x["source"])
+    return out
+
+
+def pending(r, fixes):
+    """The corrections this row does not have yet. A row the owner has since changed is left alone."""
+    return {k: (now, src) for k, (was, now, src) in fixes.get(r["id"], {}).items() if r[k] == was}
+
+
+def repeats(r, public):
+    """Is this lead the same event as one already approved?"""
+    return any(x["id"] != r["id"] and x["status"] in store.ACTIVE - {"lead"} and x["start"] and x["start"] == r["start"]
+               and (same_event(x, r) or host(x["organizer_url"]) == host(r["organizer_url"]) and not local.off_limits(r["organizer_url"])) for x in public)
+
+
 def to_check(public, leads):
     """[(kind, row)] for the owner: rechecks first, then new finds, then listed events with gaps."""
     t = date.today()
@@ -312,10 +354,14 @@ def to_check(public, leads):
     recheck = [r for r in public if r["status"] in store.ACTIVE - {"lead"} and not r["recurring"] and r["start"]
                and 0 <= (day(r["start"]) - t).days <= RECHECK_WITHIN
                and (t - (day(r["verified_on"]) or day(r["added"]) or date.min)).days >= RECHECK_AFTER]
+    fixes = corrections()
+    fix = [r for r in public if r["status"] in store.ACTIVE - {"lead"} and soon(r) and pending(r, fixes)]
+    recheck = [r for r in recheck if r not in fix]
+    noise = lambda r: (repeats(r, public) or r["id"].endswith("-next") and not spans(r["notes"]) and covered(r["name"].replace(" (next edition)", ""), r["organizer_url"], public))
     by_date = lambda rs: sorted(rs, key=lambda r: r["start"] or "9998")
-    return ([("recheck", r) for r in by_date(recheck)]
-            + [("new", r) for r in by_date(r for r in leads if r["status"] == "lead" and soon(r))]
-            + [("gap", r) for r in by_date(r for r in public if r["status"] == "lead" and soon(r))])
+    return ([("fix", r) for r in by_date(fix)] + [("recheck", r) for r in by_date(recheck)]
+            + [("new", r) for r in by_date(r for r in leads if r["status"] == "lead" and soon(r) and not noise(r))]
+            + [("gap", r) for r in by_date(r for r in public if r["status"] == "lead" and soon(r) and not noise(r))])
 
 
 def on_page(plain, start):
@@ -331,12 +377,12 @@ def take_pictures(items, sources, every_days=6):
     shots = local.PRIVATE / "shots"
     shots.mkdir(parents=True, exist_ok=True)
     page_of = {s["id"]: s["url"] for s in sources}
-    keep = {r["id"] for _, r in items}
+    keep = {r["id"] + end for _, r in items for end in ("", "-2")}
     for f in shots.iterdir():
         if f.stem not in keep:
             f.unlink()
-    todo = [r for _, r in items if not (shots / f"{r['id']}.json").exists()
-            or time.time() - (shots / f"{r['id']}.json").stat().st_mtime > every_days * 86400]
+    todo = [r for _, r in items if r["source"] != "screenshot" and (not (shots / f"{r['id']}.json").exists()
+            or time.time() - (shots / f"{r['id']}.json").stat().st_mtime > every_days * 86400)]
     for n, r in enumerate(todo, 1):
         print(f"picture {n} of {len(todo)}: {r['name']}", flush=True)
         url = r["organizer_url"]
@@ -347,12 +393,28 @@ def take_pictures(items, sources, every_days=6):
         info = {"taken": date.today().isoformat(), "error": "", "match": "", "dates": []}
         (shots / f"{r['id']}.jpg").unlink(missing_ok=True)
         try:
-            plain = " ".join(look.shoot(url, shots / f"{r['id']}.jpg", [want] if d else [want, r["name"]]).split())
+            seen = look.shoot(url, shots / f"{r['id']}.jpg", [want] if d else [want, r["name"]])
+            plain = " ".join(seen["text"].split())
             info["match"], info["dates"] = on_page(plain, r["start"]), list(future_dates(plain).values())[:4]
         except ImportError:
             info["error"] = "the picture tool is not installed"
         except Exception as e:
             info["error"] = str(e)[:100]
+        else:
+            if d and not info["match"]:  # the date may be part of the artwork
+                try:
+                    with read_image.Image.open(shots / f"{r['id']}.jpg") as im:
+                        info["match"] = "picture" if on_page(" ".join(read_image.read(im)[0].split()), r["start"]) else ""
+                except OSError:
+                    pass
+            place = next((u for rx in (r"venue|location|directions", r"hotel|travel") for words, u in seen["links"]
+                          if re.search(rx, words, re.I) and host(u) == host(url) and u.split("#")[0] != url), "")
+            if place and not r["venue"] and r["id"] not in corrections():
+                info["place_url"] = place
+                try:
+                    look.shoot(place, shots / f"{r['id']}-2.jpg")
+                except Exception:
+                    pass  # the link on the page is enough
         (shots / f"{r['id']}.json").write_text(json.dumps(info))
 
 
@@ -371,13 +433,15 @@ def main():
     state = json.loads(state_file.read_text()) if state_file.exists() else {}
     public = store.load()
     ids = {r["id"] for r in public}
-    rows = public + local_leads()
+    before = local_leads()
+    rows = public + before
     rep = run(sources, rows, state, a.days)
     md = report(rep, state)
     print(md)
     if not a.dry_run:
-        leads = [r for r in rows if r["id"] not in ids]
-        save_leads(leads)
+        known = ids | {r["id"] for r in before}
+        merge_leads([r for r in rows if r["id"] not in known], {r["id"]: r["notes"] for r in before})
+        leads = local_leads()
         state_file.write_text(json.dumps(state, indent=1, sort_keys=True) + "\n")
         (local.PRIVATE / "report.md").write_text(md, encoding="utf-8")
         take_pictures(to_check(store.load(), leads), every)
@@ -388,6 +452,16 @@ def main():
         print("STOPPED WORKING: " + ", ".join(broke), file=sys.stderr)
     if broke or (tried and not any(r == "OK" for _, r in tried)):
         sys.exit(1)
+
+
+def merge_leads(new, notes):
+    """Add finds without undoing anything the owner decided while the search was running."""
+    with local.lock():
+        now = local_leads()
+        for r in now:
+            if r["status"] == "lead" and notes.get(r["id"]):
+                r["notes"] = notes[r["id"]]
+        save_leads(now + [r for r in new if r["id"] not in {x["id"] for x in now}])
 
 
 def with_leads(work):

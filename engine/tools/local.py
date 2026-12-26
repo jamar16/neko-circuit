@@ -4,10 +4,12 @@ local.py - shared rules for the parts of the engine that run on the owner's comp
 PRIVATE (engine/private/, never committed) holds leads, pictures of other people's pages
 and the report. Only approved events leave it.
 """
+import fcntl
 import urllib.error
 import urllib.parse
 import urllib.request
 import urllib.robotparser
+from contextlib import contextmanager
 from pathlib import Path
 
 ENGINE = Path(__file__).resolve().parent.parent
@@ -27,6 +29,15 @@ class NotAllowed(Exception):
 def off_limits(url):
     host = (urllib.parse.urlparse(url).hostname or "").lower()
     return any(host == d or host.endswith("." + d) for d in OFF_LIMITS)
+
+
+@contextmanager
+def lock():
+    """One program at a time changes the private list (the page and the search run together)."""
+    PRIVATE.mkdir(parents=True, exist_ok=True)
+    with (PRIVATE / "lock").open("w") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        yield
 
 
 _robots = {}
