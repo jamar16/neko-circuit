@@ -44,3 +44,6 @@ engine/cards/music/
 engine/cards/outputs/
 __pycache__/
 *.pyc
+
+# Leads and other people's pictures stay on this computer
+engine/private/

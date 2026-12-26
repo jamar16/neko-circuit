@@ -70,7 +70,7 @@ def date_text(r):
     e = date.fromisoformat(r["end"] or r["start"])
     first = f"{s:%b} {s.day}"
     if e == s:
-        return f"{first}, {s.year}"
+        return f"{first}, {s.year}" + (f", {r['time'].strip()}" if (r.get("time") or "").strip() else "")
     return f"{first}-{e.day}, {s.year}" if e.month == s.month else f"{first} - {e:%b} {e.day}, {e.year}"
 
 

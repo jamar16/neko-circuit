@@ -1,0 +1,37 @@
+id,name,kind,url,city,type,match,notes
+dpl,Detroit Public Library,dpl,https://detroitpubliclibrary.org/events-search,"Detroit, MI",FREE EVENT,,Uses collect_dpl.py
+migeekscene,MI Geek Scene,hand,https://migeekscene.com/events/list,,,,Refuses automated readers. Discovery only: confirm at the organizer.
+citywave,Citywave Plaza,hand,https://www.eventbrite.com/o/112426981241,"Warren, MI",WATCH PARTY,,Eventbrite bars automated reading
+barcade,Barcade Detroit,hand,https://allevents.in/org/barcade-detroit/18834421,"Detroit, MI",TOURNAMENT,,AllEvents bars automated reading
+gottagacha,Gotta Gacha,page,https://www.gottagacha.com,"Warren, MI",GAMING,,
+mythicforge,Mythic Forge,page,https://mythicforgegames.com/collections/events,"Madison Heights, MI",GAMING,,
+otakudetroit,Otaku Detroit,page,https://otakudetroit.com,"Detroit, MI",MEETUP,,Has come back as an empty page before
+youmacon,Youmacon,page,https://youmacon.com,"Detroit, MI",CON,,
+motorcity,Motor City Comic Con,page,https://motorcitycomiccon.com/,"Novi, MI",CON,,
+isshocon,IsshoCon,page,https://www.isshocon.com/,"Ypsilanti, MI",CON,,
+ucon,U-Con,page,https://www.ucon-gaming.org/,"Ypsilanti, MI",CON,,
+otakuu,Otaku U,page,https://otakuu.org/,"Livonia, MI",CON,,
+retrogamingshow,Detroit Retro Gaming Show,page,https://www.detroitretrogamingshow.com/,"Southfield, MI",GAMING,,
+fantasticon,Bluewater Comic-Con (Fantasticon),page,https://www.fantasticon.online/,"Port Huron, MI",CON,,
+grcc,Grand Rapids Comic Con,page,https://www.grcomiccon.com/,"Grand Rapids, MI",CON,,
+mianime,MiAnime,page,https://michigananime.com,"Novi, MI",CON,,
+ozokucon,Ozokucon,page,https://ozokucon.com,"Port Huron, MI",CON,,
+jafax,JAFAX,page,https://www.jafax.org,"Grand Rapids, MI",CON,,
+dokidokon,Dokidokon,page,https://dokidokon.org,"Kalamazoo, MI",CON,,
+grandcon,GrandCon,page,https://grand-con.com,"Grand Rapids, MI",CON,,
+mrgexpo,Michigan Retro Game Expo,page,https://mrgexpo.com,"Kalamazoo, MI",GAMING,,
+capitalcity,Capital City Comic Con,page,https://capcitycomiccon.com,"Lansing, MI",CON,,
+reallycool,Really Cool Comic Con,page,https://reallycoolcomiccon.com,"Flint, MI",CON,,
+wizardcon,WizardCon,page,https://www.wizardcon.org/,"Battle Creek, MI",CON,,
+acen,Anime Central,page,https://www.acen.org,"Rosemont, IL",CON,,
+animemidwest,Anime Midwest,page,https://www.animemidwest.com,"Rosemont, IL",CON,,
+animedetour,Anime Detour,page,https://animedetour.com,MN,CON,,
+matsuricon,Matsuricon,page,https://matsuricon.org,"Columbus, OH",CON,,
+ohayocon,Ohayocon,page,https://ohayocon.online,"Columbus, OH",CON,,
+colossalcon,Colossalcon,page,https://colossalcon.com,OH,CON,,
+bornotaku,Born Otaku,hand,https://www.instagram.com/born_otaku77,"Oak Park, MI",MEETUP,,Instagram bars automated reading
+strays,The Strays,hand,https://www.instagram.com/thestraysdetroit,"Hamtramck, MI",MEETUP,,Instagram bars automated reading
+glotaku,Glotaku,hand,https://linktr.ee/glotaku,"Detroit, MI",MEETUP,,Linktree bars automated reading
+glotaku_ig,Glotaku,hand,https://www.instagram.com/glotakuparty,"Detroit, MI",MEETUP,,Instagram bars automated reading
+gottagacha_ig,Gotta Gacha,hand,https://www.instagram.com/gottagacha.gg,"Warren, MI",GAMING,,Instagram bars automated reading
+citywave_ig,Citywave Plaza,hand,https://www.instagram.com/citywaveplaza,"Warren, MI",WATCH PARTY,,Instagram bars automated reading
