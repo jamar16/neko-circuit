@@ -94,7 +94,9 @@ class Collect(unittest.TestCase):
         cs.local._robots.clear()
 
     def test_no_automatic_source_is_off_limits(self):
-        with (ENGINE / "data/sources.csv").open(newline="") as f:
+        path = ENGINE / "private/sources.csv"
+        if not path.exists(): self.skipTest("the source list is private and not in this checkout")
+        with path.open(newline="") as f:
             for s in csv.DictReader(f):
                 if s["kind"] in ("page", "dpl"): self.assertFalse(cs.local.off_limits(s["url"]), s["id"])
 

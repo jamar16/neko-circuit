@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-collect_sources.py - read every source in data/sources.csv and save finds as private leads.
+collect_sources.py - read every source in private/sources.csv and save finds as private leads.
 
 This is the step between "I have the links" and "the event is in events.csv". Runs on the
 owner's computer. No AI. Finds go to private/leads.csv with a picture; nothing reaches the
@@ -424,7 +424,7 @@ def main():
     ap.add_argument("--days", type=int, default=400, help="how far ahead to accept dated events")
     ap.add_argument("--dry-run", action="store_true", help="print the report, write nothing")
     a = ap.parse_args()
-    with (ENGINE / "data" / "sources.csv").open(newline="", encoding="utf-8") as f:
+    with (ENGINE / "private" / "sources.csv").open(newline="", encoding="utf-8") as f:
         every = list(csv.DictReader(f))
     sources = [s for s in every if not a.only or s["id"] == a.only]
     if not sources:

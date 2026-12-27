@@ -292,7 +292,7 @@ def card(base, kind, r, typed=None, fixes=None):
 
 
 def hand_links():
-    with (ENGINE / "data" / "sources.csv").open(newline="", encoding="utf-8") as f:
+    with (ENGINE / "private" / "sources.csv").open(newline="", encoding="utf-8") as f:
         return [s for s in cs.csv.DictReader(f) if s["kind"] == "hand"]
 
 

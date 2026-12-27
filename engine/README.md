@@ -12,7 +12,7 @@ as the website code (the repo root is the site backup; nothing here affects the 
 | `tools/add_metricool_rows.py` | Turns a small JSON plan into Metricool CSV rows and refuses unhosted images, past dates, empty captions and em dashes. Afterward it marks the event (matched by `card_slug`) `scheduled` in the store; `--no-mark` skips that, `--events PATH` picks another store. |
 | `tools/check_links.py` | Read-only link check: every upcoming event's `organizer_url` and the media URLs in the Metricool CSV must return 200. Exits 1 on a broken link or a verified event with no organizer URL. Flags: `--events`, `--metricool`, `--days`, `--all`. Stdlib only. |
 | `tools/collect_dpl.py` | Reads Detroit Public Library events straight from their site (plain HTTP, no browser, no AI) and lists the gaming/anime/maker programs. Exit 2 = source broken, 3 = unreachable. |
-| `data/sources.csv` | One row per page that keeps publishing new events. `hand` rows are never read by a script. |
+| `private/sources.csv` | One row per page that keeps publishing new events. `hand` rows are never read by a script. |
 | `tools/check_events.py` | Start here to check events. Opens a page on your computer with every event as a card: a picture of the organizer's site and the details. Mark each Right or Remove and save them all at once; it pushes `data/events.csv` and `post_due.py` does the posting. Paste a screenshot to add an event. `--no-search`, `--install`. |
 | `tools/read_image.py` | Reads the words in screenshots and page pictures on your computer (`sudo apt install tesseract-ocr`). Suggestions only. |
 | `data/corrections.csv` | Facts looked up on organizers' pages, with the address. The page offers them; nothing changes until you mark the card Right. |
