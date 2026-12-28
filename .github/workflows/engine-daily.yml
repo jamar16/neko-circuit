@@ -4,8 +4,13 @@
 # commit keeps GitHub from disabling the schedule after 60 days of no activity.
 name: Engine daily check
 on:
+  # Runs after the posting job, so an event posted today is not reported as missing.
+  # The late timer still raises the alarm on a day the posting job never ran.
+  workflow_run:
+    workflows: ['Engine post']
+    types: [completed]
   schedule:
-    - cron: '23 12 * * *'
+    - cron: '47 23 * * *'
   workflow_dispatch:
 permissions:
   contents: write

@@ -17,6 +17,8 @@ as the website code (the repo root is the site backup; nothing here affects the 
 | `tools/read_image.py` | Reads the words in screenshots and page pictures on your computer (`sudo apt install tesseract-ocr`). Suggestions only. |
 | `data/corrections.csv` | Facts looked up on organizers' pages, with the address. The page offers them; nothing changes until you mark the card Right. |
 | `tools/collect_sources.py` | Run by `check_events.py`. Reads the sources and keeps finds and pictures in `private/` (never committed). Obeys robots.txt and never opens the services listed in `tools/local.py`. `--dry-run`, `--only ID`. |
+| `tools/post_library.py` | One weekly Facebook post of this week's gaming and maker programs at the library. Run by the `Engine library week` workflow. |
+| `tools/discover.py` | Runs the collector from cron once a day at most and shows a desktop note with the number of finds waiting. |
 | `tools/publish_fb.py` | Posts one library program to the Facebook Page: re-reads the library first, builds the card, uploads it, records the URL in `data/published.csv` so it never posts twice. Dry run unless `--live`. Run from the `Engine publish` workflow. |
 | `tools/meta_setup.py` | One-time: turns a Meta user token into a Page token and stores it in GitHub Secrets (`--facebook-only` until Instagram is set up). |
 | `tools/validate_metricool_csv.py` | Guard run before every Metricool import. |
