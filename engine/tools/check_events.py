@@ -33,6 +33,7 @@ import collect_sources as cs  # noqa: E402
 import events as store  # noqa: E402
 import local  # noqa: E402
 import post_due  # noqa: E402
+import social_drafts  # noqa: E402
 import read_image  # noqa: E402
 
 FIELDS = ("name", "time", "venue", "city", "type", "organizer_url")
@@ -216,6 +217,7 @@ addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('over');add
 document.querySelector('#file').addEventListener('change',e=>{add([...e.target.files]);e.target.value=''});
 document.addEventListener('change',count);count();
 document.querySelector('#match').addEventListener('click',()=>{let n=0;document.querySelectorAll('.ev[data-match]').forEach(c=>{if(c.querySelector('.later').checked&&[...c.querySelectorAll('[data-need]')].every(i=>i.value.trim())){c.querySelector('.right').checked=true;n++}});say(n?`Marked ${n}. Look them over, then save.`:'Nothing left to mark.');count()});
+document.querySelector('#social')?.addEventListener('click',ev=>{ev.target.textContent='Working, this takes a few minutes';setTimeout(()=>ev.target.disabled=true)});
 document.querySelector('#tabs').addEventListener('click',()=>fetch(base+'/tabs',{method:'POST'}));
 const poll=async()=>{try{const s=await(await fetch(base+'/status')).json(),el=document.querySelector('#busy');if(s.busy){el.hidden=false;el.textContent='Looking for new events in the background. '+s.line;setTimeout(poll,4000)}
  else if(!el.hidden){el.textContent='Finished looking. Save your choices, then reload this page to see what it found.'}}catch{}};poll();"""
@@ -296,6 +298,17 @@ def hand_links():
         return [s for s in cs.csv.DictReader(f) if s["kind"] == "hand"]
 
 
+def social_section(base):
+    today = social_drafts.today_here()
+    todo = social_drafts.ready(store.load(), social_drafts.made(), today)
+    head = "<h2>Instagram and TikTok</h2>"
+    if not todo:
+        return head + "<p>Nothing waiting. Approved events show up here five weeks before they start.</p>"
+    names = "".join(f"<li>{e(r['name'])}, {e(post_due.date_text(r))} (post on {social_drafts.post_date(r, today):%b} {social_drafts.post_date(r, today).day})" for r in todo)
+    return (head + f"<ul>{names}</ul><p>This puts the card pictures online and saves a file in Downloads. In Metricool, import that file; "
+            f"the posts arrive as drafts for you to approve.</p><form method=post action='{base}/social'><button id=social>Make the Metricool file</button></form>")
+
+
 def page(base, nonce, msgs=(), typed=None):
     """typed: {event id: what was entered} for cards that are still open, so nothing is lost."""
     typed, fixes = typed or {}, cs.corrections()
@@ -309,7 +322,8 @@ def page(base, nonce, msgs=(), typed=None):
             "<label>Or choose pictures <input id=file type=file accept='image/*' multiple></label></div>"
             f"<form method=post action='{base}/' autocomplete=off><div class=grid>" + "".join(card(base, k, r, typed.get(r["id"]), fixes) for k, r in items)
             + "</div><div class=bar><button class=go id=save>Save choices</button><button type=button id=match>Mark every matching date as Right</button><span id=say role=status></span></div></form>"
-            f"<h2>Look at these yourself</h2><p>These sites don't allow automatic reading. Open them, then paste a screenshot of anything good.</p><p><button type=button id=tabs>Open all of them in tabs</button></p><ul>{hand}</ul></main>"
+            + social_section(base)
+            + f"<h2>Look at these yourself</h2><p>These sites don't allow automatic reading. Open them, then paste a screenshot of anything good.</p><p><button type=button id=tabs>Open all of them in tabs</button></p><ul>{hand}</ul></main>"
             f"<script nonce={nonce}>{JS.replace('BASE', json.dumps(base), 1)}</script>")
 
 
@@ -387,6 +401,13 @@ class Handler(BaseHTTPRequestHandler):
             for s in hand_links():
                 webbrowser.open_new_tab(s["url"])
             return self.send(b"ok", "text/plain")
+        if p == ["social"]:
+            try:
+                out, names = social_drafts.make()
+                msg = (True, f"Saved {out} ({len(names)} events). Import it in Metricool.") if out else (True, "Nothing to make.")
+            except (RuntimeError, OSError) as err:
+                msg = (False, f"The file was not made: {err}")
+            return self.show([msg], {})
         if p:
             return self.send(b"Not found", "text/plain", 404)
         self.show(*save_all(dict(urllib.parse.parse_qsl(raw.decode("utf-8", "replace"), keep_blank_values=True))))
