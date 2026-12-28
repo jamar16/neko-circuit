@@ -18,7 +18,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install Pillow==12.2.0
+      - run: pip install Pillow==13.0.0
       - name: Preview
         run: python3 engine/tools/post_due.py preview
       - name: Claim
