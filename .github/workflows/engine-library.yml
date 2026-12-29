@@ -1,10 +1,11 @@
 # Weekly post listing this week's gaming and maker programs at the Detroit Public Library.
 # Nothing is sent unless the repository variable POSTING is "on"; otherwise it only previews.
-# Tuesday is a second chance if Monday never ran; the week is only ever posted once.
+# Sunday hands Facebook the post to publish Monday at 9 AM, so GitHub's late timers do not matter.
+# Monday and Tuesday are second chances; the week is only ever posted once.
 name: Engine library week
 on:
   schedule:
-    - cron: '41 13 * * 1,2'
+    - cron: '41 13 * * 0,1,2'
   workflow_dispatch:
 permissions:
   contents: write

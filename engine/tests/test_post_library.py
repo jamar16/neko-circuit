@@ -28,7 +28,7 @@ class Library(unittest.TestCase):
              mock.patch.object(pl, "LOG", Path(d) / "published.csv"), \
              mock.patch.object(pl.collect_dpl, "read_all", return_value=(EVENTS, 1, 0)), \
              mock.patch.object(pl, "card", return_value=Path(d) / "c.png"), \
-             mock.patch.object(pl.publish_fb, "post_photo", return_value=("123", "")) as post:
+             mock.patch.object(pl.publish_fb, "post_for", return_value=("123", "")) as post:
             args = ["--today", "2027-01-04", "--out", d]
             self.assertEqual(pl.main(["send"] + args), 0)          # nothing claimed yet
             for cmd in ("claim", "send", "claim", "send"):

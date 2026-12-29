@@ -5,6 +5,7 @@ post_library.py - one weekly Facebook post listing the library's nerd-scene prog
 Reads the Detroit Public Library listing (collect_dpl.py), keeps programs in the next seven days
 whose NAME matches gaming, anime, comics, Lego or maker words, and builds one card and caption.
 At most one post per ISO week. No AI.
+A Sunday run hands Monday's post to Facebook, which publishes it at 9 AM.
 
 Usage:
   post_library.py preview [--out DIR]   card and caption for this week; sends nothing (default)
@@ -102,6 +103,8 @@ def main(argv=None):
     ap.add_argument("--out", default=str(Path(os.environ.get("TMPDIR", "/tmp")) / "neko_library"))
     a = ap.parse_args(argv)
     today, log = date.fromisoformat(a.today), read_log()
+    if today.weekday() == 6:          # Sunday's run prepares Monday's post
+        today += timedelta(days=1)
     key = week_key(today)
     mine = next((x for x in log if x["url"] == key), None)
     if a.cmd == "send" and (not mine or mine["post_id"]):
@@ -126,7 +129,7 @@ def main(argv=None):
         return 0
     failed = False
     try:
-        post_id, link = publish_fb.post_photo(png, text, published=True)
+        post_id, link = publish_fb.post_for(png, text, today)
     except (SystemExit, OSError) as err:
         post_id, link, failed = f"FAILED: {err}"[:200], "", True
     mine.update(post_id=post_id or "sent", posted_at=datetime.now().isoformat(timespec="seconds"))

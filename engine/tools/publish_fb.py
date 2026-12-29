@@ -36,8 +36,9 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 HERE = Path(__file__).resolve().parent
 ENGINE = HERE.parent
@@ -137,6 +138,33 @@ def post_photo(png, text, published):
         except SystemExit:
             pass
     return post_id, link
+
+
+def publish_time(day, now=None):
+    """Unix time of 9 AM Detroit on that day, or None when that is too close or past (post now)."""
+    zone = ZoneInfo("America/Detroit")
+    when = datetime(day.year, day.month, day.day, 9, tzinfo=zone)
+    now = now or datetime.now(zone)
+    return int(when.timestamp()) if when - now >= timedelta(minutes=15) else None
+
+
+def post_for(png, text, day):
+    """Hand the post to Facebook to publish on `day`, so a late job does not mean a late post.
+    Returns (post id, link). A scheduled post has no link yet."""
+    when = publish_time(day)
+    if when is None:
+        return post_photo(png, text, published=True)
+    token, page = os.environ.get("META_PAGE_TOKEN", "").strip(), os.environ.get("META_PAGE_ID", "").strip()
+    if not token or not page:
+        sys.exit("Set META_PAGE_TOKEN and META_PAGE_ID (GitHub Secrets, stored by meta_setup.py).")
+    body, ctype = multipart({"published": "false", "temporary": "true", "access_token": token},
+                            png.name, png.read_bytes())
+    photo = meta(urllib.request.Request(f"{GRAPH}/{page}/photos", data=body, headers={"Content-Type": ctype}))["id"]
+    form = urllib.parse.urlencode({
+        "message": text, "attached_media[0]": json.dumps({"media_fbid": photo}), "published": "false",
+        "scheduled_publish_time": when, "unpublished_content_type": "SCHEDULED", "access_token": token})
+    res = meta(urllib.request.Request(f"{GRAPH}/{page}/feed", data=form.encode()))
+    return res.get("id", ""), f"(scheduled for 9 AM {day.isoformat()})"
 
 
 def main():

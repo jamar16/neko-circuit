@@ -1,4 +1,5 @@
 # Posts due event cards to the Facebook Page from engine/data/events.csv.
+# Today's posts go out at once; tomorrow's are scheduled inside Facebook for 9 AM Detroit.
 # Nothing is sent unless the repository variable POSTING is "on"; otherwise it only previews.
 name: Engine post
 on:

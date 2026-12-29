@@ -35,6 +35,14 @@ class PostDue(unittest.TestCase):
         self.assertEqual(self.slots("2027-01-15", status="lead"), [])
         self.assertEqual(self.slots("2027-01-15", venue=""), [])
 
+    def test_posts_at_nine_unless_that_has_passed(self):
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+        zone, day = ZoneInfo("America/Detroit"), date(2027, 1, 15)
+        nine = int(datetime(2027, 1, 15, 9, tzinfo=zone).timestamp())
+        self.assertEqual(post_due.publish_fb.publish_time(day, datetime(2027, 1, 14, 18, tzinfo=zone)), nine)
+        self.assertIsNone(post_due.publish_fb.publish_time(day, datetime(2027, 1, 15, 8, 50, tzinfo=zone)))
+
     def test_claim_then_send_once(self):
         rows, sent = [row()], []
         with tempfile.TemporaryDirectory() as d, \
@@ -42,7 +50,7 @@ class PostDue(unittest.TestCase):
                 mock.patch.object(post_due.events, "load", lambda: rows), \
                 mock.patch.object(post_due.events, "save", lambda r: None), \
                 mock.patch.object(post_due, "card", lambda *a: Path(d) / "c.png"), \
-                mock.patch.object(post_due.publish_fb, "post_photo",
+                mock.patch.object(post_due.publish_fb, "post_for",
                                   lambda *a, **k: (sent.append(a[1]) or "123", "")):
             args = ["--today", "2027-01-15"]
             for cmd in ("claim", "send", "claim", "send"):

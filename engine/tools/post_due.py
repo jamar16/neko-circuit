@@ -20,7 +20,7 @@ import argparse
 import csv
 import os
 import sys
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -117,25 +117,28 @@ def main(argv=None):
     today, out = date.fromisoformat(a.today), Path(a.out)
     rows, log = events.load(), read_log()
 
+    # today's posts go out now (or at 9 AM); tomorrow's are handed to Facebook to publish at 9 AM
+    days = [today, today + timedelta(days=1)]
     if a.cmd != "send":
-        todo = due(rows, log, today)[: a.max]
-        print(f"{len(todo)} post(s) due on {today}")
-        for r, slot in todo:
-            if a.cmd == "preview":
-                print(f"\n--- {r['id']} (day-{slot} slot)\ncard: {card(r, today, out)}\n{caption(r, today)}")
-            else:
-                log.append({"event_id": r["id"], "slot": slot, "claimed_on": today.isoformat(), "result": ""})
-        if a.cmd == "claim" and todo:
-            write_log(log)
+        planned = list(log)
+        for day in days:
+            todo = due(rows, planned, day)[: a.max]
+            print(f"{len(todo)} post(s) due on {day}")
+            for r, slot in todo:
+                planned.append({"event_id": r["id"], "slot": slot, "claimed_on": day.isoformat(), "result": ""})
+                if a.cmd == "preview":
+                    print(f"\n--- {r['id']} (day-{slot} slot)\ncard: {card(r, day, out)}\n{caption(r, day)}")
+        if a.cmd == "claim" and planned != log:
+            write_log(planned)
         return 0
 
     by_id, failed = {r["id"]: r for r in rows}, 0
     for x in log:
-        if x["result"] or x["claimed_on"] != today.isoformat() or x["event_id"] not in by_id:
+        if x["result"] or x["claimed_on"] not in {d.isoformat() for d in days} or x["event_id"] not in by_id:
             continue
-        r = by_id[x["event_id"]]
+        r, day = by_id[x["event_id"]], date.fromisoformat(x["claimed_on"])
         try:
-            post_id, link = publish_fb.post_photo(card(r, today, out), caption(r, today), published=True)
+            post_id, link = publish_fb.post_for(card(r, day, out), caption(r, day), day)
         except (SystemExit, OSError) as err:
             x["result"], failed = f"FAILED: {err}"[:200], failed + 1
         else:
