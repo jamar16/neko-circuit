@@ -302,9 +302,12 @@ def social_section(base):
     today = social_drafts.today_here()
     todo = social_drafts.ready(store.load(), social_drafts.made(), today)
     head = "<h2>Instagram and TikTok</h2>"
-    if not todo:
+    monday = social_drafts.library_week(social_drafts.made(), today)
+    if not todo and not monday:
         return head + "<p>Nothing waiting. Approved events show up here five weeks before they start.</p>"
     names = "".join(f"<li>{e(r['name'])}, {e(post_due.date_text(r))} (post on {social_drafts.post_date(r, today):%b} {social_drafts.post_date(r, today).day})" for r in todo)
+    if monday:
+        names += f"<li>Library list for the week of {monday:%b} {monday.day}, if there are programs (post on {monday:%b} {monday.day})"
     return (head + f"<ul>{names}</ul><p>This puts the card pictures online and saves a file in Downloads. In Metricool, import that file; "
             f"the posts arrive as drafts for you to approve.</p><form method=post action='{base}/social'><button id=social>Make the Metricool file</button></form>")
 
@@ -403,8 +406,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(b"ok", "text/plain")
         if p == ["social"]:
             try:
-                out, names = social_drafts.make()
-                msg = (True, f"Saved {out} ({len(names)} events). Import it in Metricool.") if out else (True, "Nothing to make.")
+                out, names, warning = social_drafts.make()
+                msg = (True, f"Saved {out} ({len(names)} posts). Import it in Metricool. {warning}") if out else (not warning, warning or "Nothing to make.")
             except (RuntimeError, OSError) as err:
                 msg = (False, f"The file was not made: {err}")
             return self.show([msg], {})

@@ -21,6 +21,11 @@ class Social(unittest.TestCase):
                 row("lead", "2027-01-20", "lead"), row("today", "2027-01-01")]
         self.assertEqual([r["id"] for r in sd.ready(rows, {"done"}, self.today)], ["soon"])
 
+    def test_library_week_once(self):
+        self.assertEqual(sd.library_week(set(), date(2027, 1, 3)), date(2027, 1, 4))   # Sunday
+        self.assertEqual(sd.library_week(set(), date(2027, 1, 4)), date(2027, 1, 11))  # Monday
+        self.assertIsNone(sd.library_week({"library-week:2027-W01"}, date(2027, 1, 3)))
+
     def test_one_draft_per_network_and_no_facebook(self):
         ig, tt = sd.lines(row("soon", "2027-01-15"), self.today)
         self.assertEqual((ig["Date"], ig["Draft"], ig["Facebook"]), ("2027-01-08", "true", "false"))

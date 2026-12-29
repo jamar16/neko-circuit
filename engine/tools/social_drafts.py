@@ -2,7 +2,8 @@
 """
 social_drafts.py - Instagram and TikTok drafts for approved events, as one Metricool import file.
 
-Takes verified events starting in the next 35 days that have no drafts yet, makes a card for each,
+Takes verified events starting in the next 35 days that have no drafts yet, plus next week's library
+list (the same one post_library.py puts on Facebook; dated that Monday), makes a card for each,
 puts the card pictures online (Metricool needs a public address), and writes a CSV to ~/Downloads
 with one Instagram row and one TikTok row (with automatic music) per event, all marked Draft.
 Upload it in Metricool (Planning, import CSV). Nothing is scheduled by itself. Facebook is left
@@ -29,8 +30,10 @@ HERE = Path(__file__).resolve().parent
 ENGINE = HERE.parent
 for p in (HERE, ENGINE / "scripts"):
     sys.path.insert(0, str(p))
+import collect_dpl  # noqa: E402
 import events  # noqa: E402
 import post_due  # noqa: E402
+import post_library  # noqa: E402
 
 MEDIA = ENGINE.parent / "media" / "social"
 URL = "https://jamar16.github.io/neko-circuit/social/"
@@ -80,14 +83,28 @@ def ready(rows, done, today):
     return sorted(out, key=lambda r: (r["start"], r["id"]))
 
 
-def lines(r, today):
-    day = post_date(r, today)
-    base = {"Text": post_due.caption(r, day), "Date": day.isoformat(), "Time": "18:00:00", "Draft": "true",
+def library_week(done, today):
+    """The coming Monday, if that week's library list has no drafts yet."""
+    monday = today + timedelta(days=7 - today.weekday())
+    return None if post_library.week_key(monday) in done else monday
+
+
+def library_programs(monday, today):
+    return post_library.pick(collect_dpl.read_all((monday - today).days + 6)[0], monday)
+
+
+def rows_for(day, text, picture, alt):
+    base = {"Text": text, "Date": day.isoformat(), "Time": "18:00:00", "Draft": "true",
             "Facebook": "false", "Instagram": "false", "TikTok": "false",
-            "Picture Url 1": f"{URL}{r['id']}-ig.png",
-            "Alt text picture 1": f"{r['name']} card, {r['venue']}, {post_due.date_text(r)}"}
+            "Picture Url 1": URL + picture, "Alt text picture 1": alt}
     return [dict(base, Instagram="true", **{"Instagram Post Type": "POST"}),
             dict(base, TikTok="true", **{"TikTok Auto Add Music": "true"})]
+
+
+def lines(r, today):
+    day = post_date(r, today)
+    return rows_for(day, post_due.caption(r, day), f"{r['id']}-ig.png",
+                    f"{r['name']} card, {r['venue']}, {post_due.date_text(r)}")
 
 
 def git(*cmd):
@@ -115,17 +132,35 @@ def publish_pictures(paths):
 
 
 def make(today=None, out_dir=None):
-    """Returns (file, event names), or (None, []) when there is nothing to do."""
+    """Returns (file, names, warning). The file is None when there is nothing to do."""
     today = today or today_here()
-    todo = ready(events.load(), made(), today)
-    if not todo:
-        return None, []
+    done, warning, picks = made(), "", []
+    todo = ready(events.load(), done, today)
+    monday = library_week(done, today)
+    if monday:
+        try:
+            picks = library_programs(monday, today)
+        except (SystemExit, OSError):
+            warning = "The library listing could not be read, so its list is not in the file."
+    if not todo and not picks:
+        return None, [], warning
     MEDIA.mkdir(parents=True, exist_ok=True)
-    paths = []
+    paths, rows, ids, names = [], [], [], []
     for r in todo:
         path = MEDIA / f"{r['id']}-ig.png"
         post_due.card(r, post_date(r, today), MEDIA).replace(path)
         paths.append(path)
+        rows += lines(r, today)
+        ids.append(r["id"])
+        names.append(r["name"])
+    if picks:
+        path = MEDIA / f"library-{monday.isoformat()}-ig.png"
+        post_library.card(picks, monday, MEDIA).replace(path)
+        paths.append(path)
+        rows += rows_for(monday, post_library.caption(picks), path.name,
+                         f"Detroit Public Library programs, week of {monday:%b} {monday.day}")
+        ids.append(post_library.week_key(monday))
+        names.append(f"Library list, week of {monday:%b} {monday.day}")
     publish_pictures(paths)
     out_dir = out_dir or Path.home() / "Downloads"
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -133,10 +168,9 @@ def make(today=None, out_dir=None):
     with out.open("w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=FIELDS)
         w.writeheader()
-        for r in todo:
-            w.writerows(lines(r, today))
-    record([r["id"] for r in todo], today)
-    return out, [r["name"] for r in todo]
+        w.writerows(rows)
+    record(ids, today)
+    return out, names, warning
 
 
 def main(argv=None):
@@ -153,13 +187,19 @@ def main(argv=None):
         print(f"{len(todo)} event(s) ready for Instagram and TikTok")
         for r in todo:
             print(f"  post {post_date(r, today)}  {r['name']}")
+        monday = library_week(made(), today)
+        if monday:
+            picks = library_programs(monday, today)
+            print(f"library list, week of {monday}: {len(picks)} program(s)" + (f", post {monday}" if picks else ", nothing to post"))
         return 0
     try:
-        out, names = make(today)
+        out, names, warning = make(today)
     except (RuntimeError, OSError) as err:
         print(f"Not made: {err}", file=sys.stderr)
         return 1
-    print(f"{out}\n{len(names)} event(s)" if out else "Nothing to make.")
+    print(f"{out}\n{len(names)} post(s)" if out else "Nothing to make.")
+    if warning:
+        print(warning, file=sys.stderr)
     return 0
 
 
