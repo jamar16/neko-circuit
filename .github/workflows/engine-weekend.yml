@@ -1,0 +1,51 @@
+# Thursday "This weekend on the circuit" post on Facebook.
+# Nothing is sent unless the repository variable POSTING is "on"; otherwise it only previews.
+# Wednesday hands Facebook the post to publish Thursday at 9 AM; Thursday is the second chance.
+name: Engine weekend
+on:
+  schedule:
+    - cron: '41 13 * * 3,4'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: engine-publish
+  cancel-in-progress: false
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install Pillow==13.0.0
+      - name: Preview
+        run: python3 engine/tools/post_weekend.py preview
+      - name: Claim
+        if: vars.POSTING == 'on'
+        run: |
+          python3 engine/tools/post_weekend.py claim
+          if [ -n "$(git status --porcelain engine/data/published.csv)" ]; then
+            git config user.name "neko-engine"
+            git config user.email "engine@users.noreply.github.com"
+            git add engine/data/published.csv
+            git commit -m "weekend: claim"
+            git push
+          fi
+      - name: Send
+        if: vars.POSTING == 'on'
+        env:
+          META_PAGE_TOKEN: ${{ secrets.META_PAGE_TOKEN }}
+          META_PAGE_ID: ${{ secrets.META_PAGE_ID }}
+        run: python3 engine/tools/post_weekend.py send
+      - name: Record the result
+        if: always() && vars.POSTING == 'on'
+        run: |
+          if [ -n "$(git status --porcelain engine/data/published.csv)" ]; then
+            git config user.name "neko-engine"
+            git config user.email "engine@users.noreply.github.com"
+            git add engine/data/published.csv
+            git commit -m "weekend: result"
+            git push
+          fi
