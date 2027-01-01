@@ -300,12 +300,15 @@ def hand_links():
 
 def social_section(base):
     today = social_drafts.today_here()
-    todo = social_drafts.ready(store.load(), social_drafts.made(), today)
+    rows, done = store.load(), social_drafts.made()
+    todo, ahead = social_drafts.ready(rows, done, today), social_drafts.weekend(rows, done, today)
     head = "<h2>Instagram and TikTok</h2>"
     monday = social_drafts.library_week(social_drafts.made(), today)
-    if not todo and not monday:
-        return head + "<p>Nothing waiting. Approved events show up here five weeks before they start.</p>"
-    names = "".join(f"<li>{e(r['name'])}, {e(post_due.date_text(r))} (post on {social_drafts.post_date(r, today):%b} {social_drafts.post_date(r, today).day})" for r in todo)
+    if not todo and not monday and not ahead:
+        return head + "<p>Nothing waiting. Approved events show up here when their post is two weeks away.</p>"
+    names = "".join(f"<li>{e(r['name'])}, {e(post_due.date_text(r))} ({slot}-day post on {day:%b} {day.day})" for day, r, slot in todo)
+    if ahead:
+        names += f"<li>Weekend roundup, {len(ahead[1])} events (post on {ahead[0]:%b} {ahead[0].day})"
     if monday:
         names += f"<li>Library list for the week of {monday:%b} {monday.day}, if there are programs (post on {monday:%b} {monday.day})"
     return (head + f"<ul>{names}</ul><p>This puts the card pictures online and saves a file in Downloads. In Metricool, import that file; "
