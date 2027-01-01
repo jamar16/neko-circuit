@@ -26,6 +26,7 @@ import argparse
 import csv
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.request
 from datetime import date, datetime, timedelta
@@ -145,13 +146,19 @@ def weekend_card(thursday, picks, out):
     return path
 
 
+def event_card(r, day, path, pill=None):
+    """Draw in a scratch folder: post_due.card names its file after the event, which may already be online."""
+    with tempfile.TemporaryDirectory(dir=path.parent) as scratch:
+        post_due.card(r, day, Path(scratch), pill=pill).replace(path)
+
+
 def weekend_pictures(thursday, picks, out):
     """[(path, alt text)]: the cover, then one card per event, for a swipeable post."""
     cover = weekend_card(thursday, picks, out)
     pictures = [(cover, f"This weekend on the circuit, {len(picks)} events")]
     for r in picks[:CARDS - 1]:
         path = out / f"weekend-{thursday.isoformat()}-{r['id']}-ig.png"
-        post_due.card(r, thursday, out, pill="THIS WEEKEND").replace(path)
+        event_card(r, thursday, path, "THIS WEEKEND")
         pictures.append((path, f"{r['name']} card, {r['city'].strip(', ')}, {post_due.date_text(r)}"))
     return pictures
 
@@ -238,7 +245,7 @@ def make(today=None, out_dir=None):
     paths, rows, ids, names = [], [], [], []
     for day, r, slot in todo:
         path = MEDIA / picture_name(r, slot)
-        post_due.card(r, day, MEDIA).replace(path)
+        event_card(r, day, path)
         paths.append(path)
         rows += lines(r, day, slot)
         ids.append(key_for(r, slot))

@@ -1,5 +1,6 @@
 """social_drafts.py: which events are ready and what the import rows say. Nothing published."""
 import sys
+import tempfile
 import unittest
 from datetime import date
 from pathlib import Path
@@ -55,6 +56,14 @@ class Social(unittest.TestCase):
         ig, tt = sd.rows_for(self.today, "t", "a.png", "a", [("b.png", "b")])
         self.assertTrue(ig["Picture Url 2"].endswith("b.png") and tt["Alt text picture 2"] == "b")
         self.assertTrue(set(ig) <= set(sd.FIELDS))
+
+    def test_drawing_a_card_leaves_other_pictures_alone(self):
+        with tempfile.TemporaryDirectory() as d:
+            old, new = Path(d) / "e.png", Path(d) / "e-ig.png"
+            old.write_bytes(b"old")
+            sd.event_card(row("e", "2027-01-15"), self.today, new)
+            self.assertEqual(old.read_bytes(), b"old")
+            self.assertTrue(new.exists())
 
     def test_same_day_posts_get_different_times(self):
         rows = sd.rows_for(self.today, "a", "a.png", "a") + sd.rows_for(self.today, "b", "b.png", "b")
